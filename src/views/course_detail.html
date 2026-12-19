@@ -20,6 +20,11 @@
     {% endif %}
   </p>
   <p><strong>Credit hours:</strong> {{ course['credit_hours'] }}</p>
+  {% if session.get('role') == 'student' %}
+  <form method="post" action="{{ url_for('catalog.add_wishlist', course_id=course['id']) }}">
+    <button type="submit" class="small secondary">{% if wishlisted %}Saved in wishlist{% else %}Add to wishlist{% endif %}</button>
+  </form>
+  {% endif %}
 </div>
 
 <h2>Sections</h2>

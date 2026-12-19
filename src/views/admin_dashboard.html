@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+
+{% block title %}Capacity Dashboard{% endblock %}
+
+{% block content %}
+<h1>Capacity &amp; Utilization Summary</h1>
+
+<div class="card">
+  <p><strong>Total sections:</strong> {{ summary.total_sections }} ({{ summary.published_sections }} published)</p>
+  <p><strong>Total seats enrolled / capacity:</strong> {{ summary.total_enrolled }} / {{ summary.total_capacity }}</p>
+  <p><strong>Overall utilization:</strong> {{ summary.overall_utilization_pct }}%</p>
+</div>
+
+{% if summary.sections %}
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Semester</th>
+        <th>Course</th>
+        <th>Section</th>
+        <th>Enrolled</th>
+        <th>Capacity</th>
+        <th>Seats left</th>
+        <th>Utilization</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in summary.sections %}
+      <tr>
+        <td>{{ item.semester }}</td>
+        <td>{{ item.course_code }} - {{ item.course_title }}</td>
+        <td>{{ item.section_code }}</td>
+        <td>{{ item.enrolled }}</td>
+        <td>{{ item.capacity }}</td>
+        <td>{{ item.seats_left }}</td>
+        <td>{{ item.utilization_pct }}%</td>
+        <td>{% if item.is_published %}Published{% else %}Draft{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p class="empty">No sections available.</p>
+{% endif %}
+{% endblock %}

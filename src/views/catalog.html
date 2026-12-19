@@ -11,6 +11,15 @@
     <input type="text" id="q" name="q" value="{{ search_text }}">
   </div>
   <div>
+    <label for="dept">Department</label>
+    <select id="dept" name="dept">
+      <option value="">All departments</option>
+      {% for dept in department_options %}
+      <option value="{{ dept }}" {% if department == dept %}selected{% endif %}>{{ dept }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div>
     <label for="credits">Credit hours</label>
     <select id="credits" name="credits">
       <option value="">All credit hours</option>

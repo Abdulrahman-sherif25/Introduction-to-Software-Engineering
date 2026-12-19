@@ -15,10 +15,12 @@
       <a href="{{ url_for('catalog.catalog_list') }}">Catalog</a>
       {% if session.get('role') == 'student' %}
       <a href="{{ url_for('plan.view_plan') }}">My Plan</a>
+      <a href="{{ url_for('catalog.wishlist') }}">Wishlist</a>
       <a href="{{ url_for('academic.academic_record') }}">Academic Record</a>
       <a href="{{ url_for('profile.view_profile') }}">Profile</a>
       {% endif %}
       {% if session.get('role') == 'admin' %}
+      <a href="{{ url_for('admin.dashboard') }}">Dashboard</a>
       <a href="{{ url_for('admin.admin_courses') }}">Manage Courses</a>
       <a href="{{ url_for('admin.admin_sections') }}">Manage Sections</a>
       {% endif %}
