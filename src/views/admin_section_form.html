@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+
+{% block title %}Section Form{% endblock %}
+
+{% block content %}
+<h1>
+  {% if section_id %}
+  Edit section
+  {% else %}
+  Add section
+  {% endif %}
+</h1>
+
+<div class="card narrow">
+  {% if section_id %}
+  <form method="post" action="{{ url_for('admin.edit_section', section_id=section_id) }}">
+  {% else %}
+  <form method="post" action="{{ url_for('admin.new_section') }}">
+  {% endif %}
+    <label for="course_id">Course</label>
+    <select id="course_id" name="course_id" required>
+      <option value="">Choose a course</option>
+      {% for course in courses %}
+      <option value="{{ course['id'] }}" {% if values['course_id'] == course['id']|string %}selected{% endif %}>{{ course['code'] }} - {{ course['title'] }}</option>
+      {% endfor %}
+    </select>
+
+    <label for="section_code">Section code</label>
+    <input type="text" id="section_code" name="section_code" value="{{ values['section_code'] }}" required>
+
+    <label for="semester">Semester</label>
+    <input type="text" id="semester" name="semester" value="{{ values['semester'] }}" required>
+
+    <label for="day">Day</label>
+    <select id="day" name="day" required>
+      {% for day in days %}
+      <option value="{{ day }}" {% if values['day'] == day %}selected{% endif %}>{{ day }}</option>
+      {% endfor %}
+    </select>
+
+    <label for="start_time">Start time</label>
+    <input type="time" id="start_time" name="start_time" value="{{ values['start_time'] }}" required>
+
+    <label for="end_time">End time</label>
+    <input type="time" id="end_time" name="end_time" value="{{ values['end_time'] }}" required>
+
+    <label for="capacity">Capacity</label>
+    <input type="number" id="capacity" name="capacity" value="{{ values['capacity'] }}" min="0" required>
+
+    <label for="room">Room</label>
+    <input type="text" id="room" name="room" value="{{ values['room'] }}" required>
+
+    <button type="submit">Save section</button>
+    <a class="button secondary" href="{{ url_for('admin.admin_sections') }}">Cancel</a>
+  </form>
+</div>
+{% endblock %}

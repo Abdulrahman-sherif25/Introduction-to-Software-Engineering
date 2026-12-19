@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+
+{% block title %}Course Form{% endblock %}
+
+{% block content %}
+<h1>
+  {% if course_id %}
+  Edit course
+  {% else %}
+  Add course
+  {% endif %}
+</h1>
+
+<div class="card narrow">
+  {% if course_id %}
+  <form method="post" action="{{ url_for('admin.edit_course', course_id=course_id) }}">
+  {% else %}
+  <form method="post" action="{{ url_for('admin.new_course') }}">
+  {% endif %}
+    <label for="code">Course code</label>
+    <input type="text" id="code" name="code" value="{{ values['code'] }}" required>
+
+    <label for="title">Title</label>
+    <input type="text" id="title" name="title" value="{{ values['title'] }}" required>
+
+    <label for="description">Description</label>
+    <textarea id="description" name="description" rows="4">{{ values['description'] }}</textarea>
+
+    <label for="credit_hours">Credit hours</label>
+    <input type="number" id="credit_hours" name="credit_hours" value="{{ values['credit_hours'] }}" min="1" required>
+
+    <button type="submit">Save course</button>
+    <a class="button secondary" href="{{ url_for('admin.admin_courses') }}">Cancel</a>
+  </form>
+</div>
+{% endblock %}

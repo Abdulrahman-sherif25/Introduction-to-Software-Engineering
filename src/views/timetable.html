@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Timetable - {{ plan.name }} ({{ plan.semester }})</h2>
+<p>Planned Credits: {{ planned_credits }}</p>
+
+{% if conflicts %}
+  <div class="flash flash-error">
+    <h3>Schedule Conflicts</h3>
+    <ul>
+      {% for c in conflicts %}
+        <li>{{ c.day }} ({{ c.overlap }}): {{ c.course_a }} {{ c.section_a }} conflicts with {{ c.course_b }} {{ c.section_b }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+{% endif %}
+
+<table>
+  <thead>
+    <tr>
+      <th>Day</th>
+      <th>Meetings</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for day, items in timetable.items() %}
+      <tr>
+        <td>{{ day }}</td>
+        <td>
+          {% if items %}
+            <ul>
+              {% for m in items %}
+                <li>{{ m.start_time }} - {{ m.end_time }} | {{ m.course_code }} ({{ m.section_code }}) | Room: {{ m.room or "N/A" }}</li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            -
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

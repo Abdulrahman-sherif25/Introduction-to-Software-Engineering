@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+
+{% block title %}Manage Courses{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <h1>Manage Courses</h1>
+  <a class="button" href="{{ url_for('admin.new_course') }}">Add course</a>
+</div>
+
+{% if courses %}
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Code</th>
+        <th>Title</th>
+        <th>Credits</th>
+        <th>Status</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for course in courses %}
+      <tr>
+        <td>{{ course['code'] }}</td>
+        <td>{{ course['title'] }}</td>
+        <td>{{ course['credit_hours'] }}</td>
+        <td>
+          {% if course['is_active'] == 1 %}
+          Active
+          {% else %}
+          Inactive
+          {% endif %}
+        </td>
+        <td class="actions">
+          <a href="{{ url_for('admin.edit_course', course_id=course['id']) }}">Edit</a>
+          {% if course['is_active'] == 1 %}
+          <form method="post" action="{{ url_for('admin.deactivate_course', course_id=course['id']) }}">
+            <button type="submit" class="small danger">Deactivate</button>
+          </form>
+          {% else %}
+          <form method="post" action="{{ url_for('admin.reactivate_course', course_id=course['id']) }}">
+            <button type="submit" class="small">Reactivate</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p class="empty">No courses yet.</p>
+{% endif %}
+{% endblock %}

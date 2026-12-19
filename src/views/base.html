@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}CSAI 203 Planner{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('index') }}">Academic Courses &amp; Schedule Planner</a>
+    {% if session.get('user_id') %}
+    <nav class="nav">
+      <span class="user-name">{{ session.get('full_name') }}</span>
+      <a href="{{ url_for('catalog.catalog_list') }}">Catalog</a>
+      {% if session.get('role') == 'student' %}
+      <a href="{{ url_for('plan.view_plan') }}">My Plan</a>
+      <a href="{{ url_for('phase5.academic_record') }}">Academic Record</a>
+      <a href="{{ url_for('profile.view_profile') }}">Profile</a>
+      {% endif %}
+      {% if session.get('role') == 'admin' %}
+      <a href="{{ url_for('admin.admin_courses') }}">Manage Courses</a>
+      <a href="{{ url_for('admin.admin_sections') }}">Manage Sections</a>
+      {% endif %}
+      <a href="{{ url_for('auth.logout') }}">Sign out</a>
+    </nav>
+    {% endif %}
+  </header>
+  <main class="container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+        <p class="flash flash-{{ category }}">{{ message }}</p>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

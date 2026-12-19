@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+
+{% block title %}{{ course['code'] }}{% endblock %}
+
+{% block content %}
+<p><a href="{{ url_for('catalog.catalog_list') }}">Back to catalog</a></p>
+
+<h1>{{ course['code'] }} - {{ course['title'] }}</h1>
+
+{% if course['is_active'] == 0 %}
+<p class="flash flash-error">This course is inactive.</p>
+{% endif %}
+
+<div class="card">
+  <p><strong>Description:</strong>
+    {% if course['description'] %}
+    {{ course['description'] }}
+    {% else %}
+    Not available
+    {% endif %}
+  </p>
+  <p><strong>Credit hours:</strong> {{ course['credit_hours'] }}</p>
+</div>
+
+<h2>Sections</h2>
+
+{% if sections %}
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Section</th>
+        <th>Semester</th>
+        <th>Meeting time</th>
+        <th>Room</th>
+        <th>Seats left</th>
+        {% if session.get('role') == 'student' %}
+        <th></th>
+        {% endif %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for section in sections %}
+      <tr>
+        <td>{{ section['section_code'] }}</td>
+        <td>{{ section['semester'] }}</td>
+        <td>
+          {% if section['meeting_text'] %}
+          {{ section['meeting_text'] }}
+          {% else %}
+          Not available
+          {% endif %}
+        </td>
+        <td>
+          {% if section['room'] %}
+          {{ section['room'] }}
+          {% else %}
+          Not available
+          {% endif %}
+        </td>
+        <td>{{ section['seats_left'] }}</td>
+        {% if session.get('role') == 'student' %}
+        <td>
+          <form method="post" action="{{ url_for('plan.add_section', section_id=section['id']) }}">
+            <button type="submit" class="small">Add to plan</button>
+          </form>
+        </td>
+        {% endif %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p class="empty">No sections available.</p>
+{% endif %}
+{% endblock %}
