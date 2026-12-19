@@ -70,4 +70,4 @@ GitHub Actions (`.github/workflows/ci.yml`) runs `pytest` and builds the Docker 
 - [User Documentation](docs/User%20Documentation.pdf)
 - [Deployment Instructions](deployment/README.md)
 
-Note: `docs/Final Report.pdf` is currently a 1-page summary and should be expanded to the 5-8 page standalone PDF with the official course cover page before final Moodle submission.
+The standalone Phase 5 report (`docs/Final Report.pdf`) spans 7 pages including the official Zewail City cover page, testing and NFR verification, user guide, and technical reference.
