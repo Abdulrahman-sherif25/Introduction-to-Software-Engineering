@@ -1,10 +1,11 @@
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 
 from controllers.auth_controller import login_required
-from models.course_model import get_all_courses, get_course_by_id, get_credit_hours
-from models.section_model import get_sections_for_course
+from repositories import CourseRepository, SectionRepository
 
 catalog_bp = Blueprint("catalog", __name__)
+course_repo = CourseRepository()
+section_repo = SectionRepository()
 
 
 @catalog_bp.route("/catalog")
@@ -12,8 +13,8 @@ catalog_bp = Blueprint("catalog", __name__)
 def catalog_list():
     search_text = request.args.get("q", "").strip()
     credit_hours = request.args.get("credits", "").strip()
-    courses = get_all_courses(search_text, credit_hours)
-    credit_options = get_credit_hours()
+    courses = course_repo.list_active(search_text, credit_hours)
+    credit_options = course_repo.list_credit_hours()
     return render_template(
         "catalog.html",
         courses=courses,
@@ -26,9 +27,9 @@ def catalog_list():
 @catalog_bp.route("/course/<int:course_id>")
 @login_required
 def course_detail(course_id):
-    course = get_course_by_id(course_id)
+    course = course_repo.get_by_id(course_id)
     if course is None:
         flash("Course not found.", "error")
         return redirect(url_for("catalog.catalog_list"))
-    sections = get_sections_for_course(course_id)
+    sections = section_repo.list_for_course(course_id)
     return render_template("course_detail.html", course=course, sections=sections)

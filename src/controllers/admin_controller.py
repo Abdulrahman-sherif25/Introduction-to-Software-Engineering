@@ -1,24 +1,12 @@
 from flask import Blueprint, flash, redirect, render_template, request, session, url_for
 
 from controllers.auth_controller import login_required
-from models.course_model import (
-    create_course,
-    find_course_by_code,
-    get_all_courses_for_admin,
-    get_course_by_id,
-    set_course_active,
-    update_course,
-)
-from models.section_model import (
-    create_section,
-    get_all_sections,
-    get_section_by_id,
-    get_section_details,
-    update_section,
-)
+from repositories import CourseRepository, SectionRepository
 from services.planner_service import GRADE_SCALE, parse_time_to_minutes
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
+course_repo = CourseRepository()
+section_repo = SectionRepository()
 
 DAYS = [
     "Monday",
@@ -41,30 +29,25 @@ def deny_access():
 
 
 def empty_course_values():
-    values = {}
-    values["code"] = ""
-    values["title"] = ""
-    values["description"] = ""
-    values["credit_hours"] = ""
-    return values
+    return {"code": "", "title": "", "description": "", "credit_hours": ""}
 
 
 def course_values(course):
-    values = {}
-    values["code"] = course["code"]
-    values["title"] = course["title"]
-    values["description"] = course["description"] or ""
-    values["credit_hours"] = str(course["credit_hours"])
-    return values
+    return {
+        "code": course["code"],
+        "title": course["title"],
+        "description": course["description"] or "",
+        "credit_hours": str(course["credit_hours"]),
+    }
 
 
 def read_course_form(form):
-    values = {}
-    values["code"] = form.get("code", "").strip().upper()
-    values["title"] = form.get("title", "").strip()
-    values["description"] = form.get("description", "").strip()
-    values["credit_hours"] = form.get("credit_hours", "").strip()
-    return values
+    return {
+        "code": form.get("code", "").strip().upper(),
+        "title": form.get("title", "").strip(),
+        "description": form.get("description", "").strip(),
+        "credit_hours": form.get("credit_hours", "").strip(),
+    }
 
 
 def check_course_form(values, course_id):
@@ -76,49 +59,49 @@ def check_course_form(values, course_id):
         return "Credit hours must be a whole number."
     if credit_hours < 1:
         return "Credit hours must be at least 1."
-    existing = find_course_by_code(values["code"])
+    existing = course_repo.find_by_code(values["code"])
     if existing is not None and existing["id"] != course_id:
         return "This course code already exists."
     return ""
 
 
 def empty_section_values():
-    values = {}
-    values["course_id"] = ""
-    values["section_code"] = ""
-    values["semester"] = "Fall 2026"
-    values["day"] = "Monday"
-    values["start_time"] = ""
-    values["end_time"] = ""
-    values["capacity"] = ""
-    values["room"] = ""
-    return values
+    return {
+        "course_id": "",
+        "section_code": "",
+        "semester": "Fall 2026",
+        "day": "Monday",
+        "start_time": "",
+        "end_time": "",
+        "capacity": "",
+        "room": "",
+    }
 
 
 def section_values(section):
-    values = {}
-    values["course_id"] = str(section["course_id"])
-    values["section_code"] = section["section_code"]
-    values["semester"] = section["semester"]
-    values["day"] = section["day"] or "Monday"
-    values["start_time"] = section["start_time"] or ""
-    values["end_time"] = section["end_time"] or ""
-    values["capacity"] = str(section["capacity"])
-    values["room"] = section["room"] or ""
-    return values
+    return {
+        "course_id": str(section["course_id"]),
+        "section_code": section["section_code"],
+        "semester": section["semester"],
+        "day": section["day"] or "Monday",
+        "start_time": section["start_time"] or "",
+        "end_time": section["end_time"] or "",
+        "capacity": str(section["capacity"]),
+        "room": section["room"] or "",
+    }
 
 
 def read_section_form(form):
-    values = {}
-    values["course_id"] = form.get("course_id", "").strip()
-    values["section_code"] = form.get("section_code", "").strip()
-    values["semester"] = form.get("semester", "").strip()
-    values["day"] = form.get("day", "").strip()
-    values["start_time"] = form.get("start_time", "").strip()
-    values["end_time"] = form.get("end_time", "").strip()
-    values["capacity"] = form.get("capacity", "").strip()
-    values["room"] = form.get("room", "").strip()
-    return values
+    return {
+        "course_id": form.get("course_id", "").strip(),
+        "section_code": form.get("section_code", "").strip(),
+        "semester": form.get("semester", "").strip(),
+        "day": form.get("day", "").strip(),
+        "start_time": form.get("start_time", "").strip(),
+        "end_time": form.get("end_time", "").strip(),
+        "capacity": form.get("capacity", "").strip(),
+        "room": form.get("room", "").strip(),
+    }
 
 
 def check_section_form(values):
@@ -132,7 +115,7 @@ def check_section_form(values):
         course_id = int(values["course_id"])
     except ValueError:
         return "Please choose a valid course."
-    if get_course_by_id(course_id) is None:
+    if course_repo.get_by_id(course_id) is None:
         return "Please choose a valid course."
     if values["day"] not in DAYS:
         return "Please choose a valid day."
@@ -157,7 +140,7 @@ def check_section_form(values):
 def admin_courses():
     if not is_admin():
         return deny_access()
-    courses = get_all_courses_for_admin()
+    courses = course_repo.list_for_admin()
     return render_template("admin_courses.html", courses=courses, grade_options=list(GRADE_SCALE.keys()))
 
 
@@ -172,7 +155,7 @@ def new_course():
         if error != "":
             flash(error, "error")
             return render_template("admin_course_form.html", values=values, course_id=0)
-        create_course(
+        course_repo.create(
             values["code"],
             values["title"],
             values["description"],
@@ -188,7 +171,7 @@ def new_course():
 def edit_course(course_id):
     if not is_admin():
         return deny_access()
-    course = get_course_by_id(course_id)
+    course = course_repo.get_by_id(course_id)
     if course is None:
         flash("Course not found.", "error")
         return redirect(url_for("admin.admin_courses"))
@@ -198,7 +181,7 @@ def edit_course(course_id):
         if error != "":
             flash(error, "error")
             return render_template("admin_course_form.html", values=values, course_id=course_id)
-        update_course(
+        course_repo.update(
             course_id,
             values["code"],
             values["title"],
@@ -207,11 +190,7 @@ def edit_course(course_id):
         )
         flash("Course updated.", "success")
         return redirect(url_for("admin.admin_courses"))
-    return render_template(
-        "admin_course_form.html",
-        values=course_values(course),
-        course_id=course_id,
-    )
+    return render_template("admin_course_form.html", values=course_values(course), course_id=course_id)
 
 
 @admin_bp.route("/courses/<int:course_id>/deactivate", methods=["POST"])
@@ -219,10 +198,10 @@ def edit_course(course_id):
 def deactivate_course(course_id):
     if not is_admin():
         return deny_access()
-    if get_course_by_id(course_id) is None:
+    if course_repo.get_by_id(course_id) is None:
         flash("Course not found.", "error")
     else:
-        set_course_active(course_id, 0)
+        course_repo.set_active(course_id, 0)
         flash("Course deactivated.", "success")
     return redirect(url_for("admin.admin_courses"))
 
@@ -232,10 +211,10 @@ def deactivate_course(course_id):
 def reactivate_course(course_id):
     if not is_admin():
         return deny_access()
-    if get_course_by_id(course_id) is None:
+    if course_repo.get_by_id(course_id) is None:
         flash("Course not found.", "error")
     else:
-        set_course_active(course_id, 1)
+        course_repo.set_active(course_id, 1)
         flash("Course reactivated.", "success")
     return redirect(url_for("admin.admin_courses"))
 
@@ -245,7 +224,7 @@ def reactivate_course(course_id):
 def admin_sections():
     if not is_admin():
         return deny_access()
-    sections = get_all_sections()
+    sections = section_repo.list_all()
     semesters = sorted({section["semester"] for section in sections})
     return render_template("admin_sections.html", sections=sections, semesters=semesters)
 
@@ -255,7 +234,7 @@ def admin_sections():
 def new_section():
     if not is_admin():
         return deny_access()
-    courses = get_all_courses_for_admin()
+    courses = course_repo.list_for_admin()
     if request.method == "POST":
         values = read_section_form(request.form)
         error = check_section_form(values)
@@ -268,7 +247,7 @@ def new_section():
                 days=DAYS,
                 section_id=0,
             )
-        create_section(
+        section_repo.create(
             int(values["course_id"]),
             values["section_code"],
             values["semester"],
@@ -294,11 +273,11 @@ def new_section():
 def edit_section(section_id):
     if not is_admin():
         return deny_access()
-    section = get_section_details(section_id)
+    section = section_repo.get_details(section_id)
     if section is None:
         flash("Section not found.", "error")
         return redirect(url_for("admin.admin_sections"))
-    courses = get_all_courses_for_admin()
+    courses = course_repo.list_for_admin()
     if request.method == "POST":
         values = read_section_form(request.form)
         error = check_section_form(values)
@@ -311,7 +290,7 @@ def edit_section(section_id):
                 days=DAYS,
                 section_id=section_id,
             )
-        update_section(
+        section_repo.update(
             section_id,
             int(values["course_id"]),
             values["section_code"],
