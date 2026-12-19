@@ -1,7 +1,8 @@
-from flask import Blueprint, flash, redirect, render_template, session, url_for
+from flask import Blueprint, current_app, flash, redirect, render_template, session, url_for
 
 from controllers.auth_controller import login_required
 from repositories import PlanRepository, SectionRepository
+from services.planner_service import check_credit_hour_cap
 
 plan_bp = Blueprint("plan", __name__)
 plan_repo = PlanRepository()
@@ -23,11 +24,16 @@ def view_plan():
     plan = plan_repo.get_or_create(session["user_id"])
     sections = plan_repo.get_plan_sections(plan["id"])
     total_credits = plan_repo.get_total_credits(plan["id"])
+    max_credits = current_app.config.get("MAX_SEMESTER_CREDITS", 18)
+    exceeds_cap, cap_warning = check_credit_hour_cap(total_credits, max_credits)
     return render_template(
         "plan.html",
         plan=plan,
         sections=sections,
         total_credits=total_credits,
+        max_credits=max_credits,
+        exceeds_cap=exceeds_cap,
+        cap_warning=cap_warning,
     )
 
 

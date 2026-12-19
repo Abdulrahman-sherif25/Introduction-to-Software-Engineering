@@ -135,6 +135,15 @@ def check_section_form(values):
     return ""
 
 
+@admin_bp.route("/dashboard")
+@login_required
+def dashboard():
+    if not is_admin():
+        return deny_access()
+    summary = section_repo.get_utilization_summary()
+    return render_template("admin_dashboard.html", summary=summary)
+
+
 @admin_bp.route("/courses")
 @login_required
 def admin_courses():

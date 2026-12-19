@@ -1,7 +1,9 @@
+import csv
+import io
 import sqlite3
 from functools import wraps
 
-from flask import Blueprint, flash, redirect, render_template, request, session, url_for
+from flask import Blueprint, Response, current_app, flash, jsonify, redirect, render_template, request, session, url_for
 
 from controllers.admin_controller import deny_access, is_admin
 from controllers.auth_controller import login_required
@@ -10,6 +12,7 @@ from services.planner_service import (
     GRADE_SCALE,
     build_weekly_timetable,
     calculate_gpa,
+    check_credit_hour_cap,
     check_section_capacity,
     detect_timetable_conflicts,
     has_prerequisite_cycle,
@@ -73,6 +76,8 @@ def plan_timetable(plan_id: int):
     conflicts = detect_timetable_conflicts(meetings)
     timetable = build_weekly_timetable(meetings)
     planned_credits = sum({m["section_id"]: m["credit_hours"] for m in meetings}.values())
+    max_credits = current_app.config.get("MAX_SEMESTER_CREDITS", 18)
+    exceeds_cap, cap_warning = check_credit_hour_cap(planned_credits, max_credits)
 
     return render_template(
         "timetable.html",
@@ -80,6 +85,45 @@ def plan_timetable(plan_id: int):
         timetable=timetable,
         conflicts=conflicts,
         planned_credits=planned_credits,
+        max_credits=max_credits,
+        exceeds_cap=exceeds_cap,
+        cap_warning=cap_warning,
+    )
+
+
+@academic_bp.route("/plan/<int:plan_id>/timetable/export/<string:export_format>")
+@login_required
+def export_timetable(plan_id: int, export_format: str):
+    fmt = export_format.strip().lower()
+    if fmt not in {"csv", "json"}:
+        return jsonify({"error": "Unsupported export format. Use csv or json."}), 400
+
+    plan = plan_repo.get_for_student_by_id(plan_id, session["user_id"])
+    if not plan:
+        return jsonify({"error": "Plan not found."}), 404
+
+    meetings = plan_repo.get_plan_meetings(plan_id)
+    if fmt == "json":
+        return jsonify({"plan": dict(plan), "meetings": meetings})
+
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
+    writer.writerow(["day", "start_time", "end_time", "course_code", "course_title", "section_code", "room", "credit_hours"])
+    for item in meetings:
+        writer.writerow([
+            item["day"],
+            item["start_time"],
+            item["end_time"],
+            item["course_code"],
+            item["course_title"],
+            item["section_code"],
+            item.get("room") or "",
+            item["credit_hours"],
+        ])
+    return Response(
+        buffer.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": f"attachment; filename=timetable_{plan_id}.csv"},
     )
 
 
