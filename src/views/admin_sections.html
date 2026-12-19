@@ -59,7 +59,7 @@
 <h2>Publish semester</h2>
 <div class="card actions">
   {% for semester in semesters %}
-  <form method="post" action="{{ url_for('phase5.publish_semester', semester=semester) }}">
+  <form method="post" action="{{ url_for('academic.publish_semester', semester=semester) }}">
     <button type="submit" class="small">Publish {{ semester }}</button>
   </form>
   {% endfor %}
