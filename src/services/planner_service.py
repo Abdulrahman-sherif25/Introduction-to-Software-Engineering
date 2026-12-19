@@ -1,6 +1,14 @@
 """Business rules for academic planning, GPA, and timetable validation."""
 from collections import defaultdict
 
+from services.strategies import (
+    ConflictDetectionStrategy,
+    GPAStrategy,
+    StrictOverlapStrategy,
+    WeightedGPAStrategy,
+    parse_time_to_minutes,
+)
+
 GRADE_SCALE = {
     "A+": 4.0,
     "A": 4.0,
@@ -16,16 +24,6 @@ GRADE_SCALE = {
     "F": 0.0,
 }
 DAYS_ORDER = ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]
-
-
-def parse_time_to_minutes(hhmm: str) -> int:
-    try:
-        hours, minutes = map(int, hhmm.strip().split(":"))
-    except (AttributeError, ValueError) as exc:
-        raise ValueError("Time must use HH:MM format") from exc
-    if not (0 <= hours <= 23 and 0 <= minutes <= 59):
-        raise ValueError("Time is outside the valid 24-hour range")
-    return hours * 60 + minutes
 
 
 def intervals_overlap(start_a: str, end_a: str, start_b: str, end_b: str) -> bool:
@@ -69,28 +67,12 @@ def check_section_capacity(section_repo, section_id: int) -> tuple[bool, int, in
     return enrolled < capacity, enrolled, capacity
 
 
-def detect_timetable_conflicts(meetings: list[dict]) -> list[dict]:
-    conflicts = []
-    for i, a in enumerate(meetings):
-        for b in meetings[i + 1:]:
-            if a["section_id"] == b["section_id"] or a["day"] != b["day"]:
-                continue
-            if intervals_overlap(a["start_time"], a["end_time"], b["start_time"], b["end_time"]):
-                a_start = parse_time_to_minutes(a["start_time"])
-                a_end = parse_time_to_minutes(a["end_time"])
-                b_start = parse_time_to_minutes(b["start_time"])
-                b_end = parse_time_to_minutes(b["end_time"])
-                start = a["start_time"] if a_start >= b_start else b["start_time"]
-                end = a["end_time"] if a_end <= b_end else b["end_time"]
-                conflicts.append({
-                    "day": a["day"],
-                    "section_a": a.get("section_code", ""),
-                    "course_a": a.get("course_code", ""),
-                    "section_b": b.get("section_code", ""),
-                    "course_b": b.get("course_code", ""),
-                    "overlap": f"{start} - {end}",
-                })
-    return conflicts
+def detect_timetable_conflicts(
+    meetings: list[dict],
+    strategy: ConflictDetectionStrategy | None = None,
+) -> list[dict]:
+    active_strategy = strategy or StrictOverlapStrategy()
+    return active_strategy.find_conflicts(meetings)
 
 
 def build_weekly_timetable(meetings: list[dict]) -> dict[str, list[dict]]:
@@ -102,15 +84,12 @@ def build_weekly_timetable(meetings: list[dict]) -> dict[str, list[dict]]:
     return grid
 
 
-def calculate_gpa(records: list[dict]) -> tuple[float | None, int]:
-    credits_total, weighted_total = 0, 0.0
-    for record in records:
-        credits = int(record["credits_earned"])
-        if credits <= 0:
-            continue
-        credits_total += credits
-        weighted_total += credits * float(record["grade_points"])
-    return (round(weighted_total / credits_total, 2), credits_total) if credits_total else (None, 0)
+def calculate_gpa(
+    records: list[dict],
+    strategy: GPAStrategy | None = None,
+) -> tuple[float | None, int]:
+    active_strategy = strategy or WeightedGPAStrategy()
+    return active_strategy.compute(records)
 
 
 def has_prerequisite_cycle(course_repo, course_id: int, prereq_id: int) -> bool:
