@@ -86,42 +86,48 @@ def test_calculate_gpa_zero_credits_no_division_by_zero():
 
 
 def test_check_section_capacity_full():
-    conn = make_memory_db()
-    conn.execute("INSERT INTO sections VALUES (1, 1, '01', 'Fall 2026', 1, 1)")
-    conn.execute("INSERT INTO plan_sections (plan_id, section_id) VALUES (1, 1)")
-    ok, enrolled, cap = check_section_capacity(SectionRepository(conn), 1)
+    with make_memory_db() as conn:
+        conn.execute("INSERT INTO sections VALUES (1, 1, '01', 'Fall 2026', 1, 1)")
+        conn.execute("INSERT INTO plan_sections (plan_id, section_id) VALUES (1, 1)")
+        ok, enrolled, cap = check_section_capacity(SectionRepository(conn), 1)
+    conn.close()
     assert ok is False and enrolled == 1 and cap == 1
 
 
-def test_validate_prerequisites_missing():
+@pytest.fixture
+def mem_conn():
     conn = make_memory_db()
-    conn.executemany("INSERT INTO courses VALUES (?, ?, ?, ?, 1)", [(1, "CSAI 201", "DS", 3), (2, "CSAI 203", "SE", 3)])
-    conn.execute("INSERT INTO prerequisites (course_id, prerequisite_course_id, min_grade) VALUES (2, 1, 'C')")
-    missing = validate_prerequisites(CourseRepository(conn), UserRepository(conn), student_id=1, course_id=2)
+    try:
+        yield conn
+    finally:
+        conn.close()
+
+
+def test_validate_prerequisites_missing(mem_conn):
+    mem_conn.executemany("INSERT INTO courses VALUES (?, ?, ?, ?, 1)", [(1, "CSAI 201", "DS", 3), (2, "CSAI 203", "SE", 3)])
+    mem_conn.execute("INSERT INTO prerequisites (course_id, prerequisite_course_id, min_grade) VALUES (2, 1, 'C')")
+    missing = validate_prerequisites(CourseRepository(mem_conn), UserRepository(mem_conn), student_id=1, course_id=2)
     assert len(missing) == 1
 
 
-def test_validate_prerequisites_satisfied_with_min_grade():
-    conn = make_memory_db()
-    conn.executemany("INSERT INTO courses VALUES (?, ?, ?, ?, 1)", [(1, "CSAI 201", "DS", 3), (2, "CSAI 203", "SE", 3)])
-    conn.execute("INSERT INTO prerequisites (course_id, prerequisite_course_id, min_grade) VALUES (2, 1, 'C')")
-    conn.execute("INSERT INTO academic_records (student_id, course_id, term, credits_earned, grade_letter, grade_points) VALUES (1, 1, 'Spring 2026', 3, 'B', 3.0)")
-    assert validate_prerequisites(CourseRepository(conn), UserRepository(conn), student_id=1, course_id=2) == []
+def test_validate_prerequisites_satisfied_with_min_grade(mem_conn):
+    mem_conn.executemany("INSERT INTO courses VALUES (?, ?, ?, ?, 1)", [(1, "CSAI 201", "DS", 3), (2, "CSAI 203", "SE", 3)])
+    mem_conn.execute("INSERT INTO prerequisites (course_id, prerequisite_course_id, min_grade) VALUES (2, 1, 'C')")
+    mem_conn.execute("INSERT INTO academic_records (student_id, course_id, term, credits_earned, grade_letter, grade_points) VALUES (1, 1, 'Spring 2026', 3, 'B', 3.0)")
+    assert validate_prerequisites(CourseRepository(mem_conn), UserRepository(mem_conn), student_id=1, course_id=2) == []
 
 
-def test_has_prerequisite_cycle_self_and_indirect():
-    conn = make_memory_db()
-    repo = CourseRepository(conn)
+def test_has_prerequisite_cycle_self_and_indirect(mem_conn):
+    repo = CourseRepository(mem_conn)
     assert has_prerequisite_cycle(repo, 1, 1) is True
-    conn.execute("INSERT INTO prerequisites (course_id, prerequisite_course_id, min_grade) VALUES (2, 1, NULL)")
+    mem_conn.execute("INSERT INTO prerequisites (course_id, prerequisite_course_id, min_grade) VALUES (2, 1, NULL)")
     assert has_prerequisite_cycle(repo, 1, 2) is True
 
 
-def test_validate_semester_publication_catches_missing_meetings():
-    conn = make_memory_db()
-    conn.execute("INSERT INTO courses VALUES (1, 'CSAI 201', 'DS', 3, 1)")
-    conn.execute("INSERT INTO sections VALUES (1, 1, '01', 'Fall 2026', 30, 0)")
-    issues = validate_semester_publication(SectionRepository(conn), "Fall 2026")
+def test_validate_semester_publication_catches_missing_meetings(mem_conn):
+    mem_conn.execute("INSERT INTO courses VALUES (1, 'CSAI 201', 'DS', 3, 1)")
+    mem_conn.execute("INSERT INTO sections VALUES (1, 1, '01', 'Fall 2026', 30, 0)")
+    issues = validate_semester_publication(SectionRepository(mem_conn), "Fall 2026")
     assert len(issues) == 1
 
 
@@ -150,44 +156,40 @@ def test_detect_timetable_conflicts_ignores_same_section_and_different_days():
     assert detect_timetable_conflicts(meetings) == []
 
 
-def test_check_section_capacity_missing_and_available():
-    conn = make_memory_db()
-    repo = SectionRepository(conn)
+def test_check_section_capacity_missing_and_available(mem_conn):
+    repo = SectionRepository(mem_conn)
     assert check_section_capacity(repo, 999) == (False, 0, 0)
-    conn.execute("INSERT INTO sections VALUES (1, 1, '01', 'Fall 2026', 2, 1)")
-    conn.execute("INSERT INTO plan_sections (plan_id, section_id) VALUES (1, 1)")
+    mem_conn.execute("INSERT INTO sections VALUES (1, 1, '01', 'Fall 2026', 2, 1)")
+    mem_conn.execute("INSERT INTO plan_sections (plan_id, section_id) VALUES (1, 1)")
     assert check_section_capacity(repo, 1) == (True, 1, 2)
 
 
-def test_validate_prerequisites_rejects_failing_grade_without_min_grade():
-    conn = make_memory_db()
-    conn.executemany("INSERT INTO courses VALUES (?, ?, ?, ?, 1)", [(1, "CSAI 201", "DS", 3), (2, "CSAI 203", "SE", 3)])
-    conn.execute("INSERT INTO prerequisites (course_id, prerequisite_course_id, min_grade) VALUES (2, 1, NULL)")
-    conn.execute(
+def test_validate_prerequisites_rejects_failing_grade_without_min_grade(mem_conn):
+    mem_conn.executemany("INSERT INTO courses VALUES (?, ?, ?, ?, 1)", [(1, "CSAI 201", "DS", 3), (2, "CSAI 203", "SE", 3)])
+    mem_conn.execute("INSERT INTO prerequisites (course_id, prerequisite_course_id, min_grade) VALUES (2, 1, NULL)")
+    mem_conn.execute(
         "INSERT INTO academic_records (student_id, course_id, term, credits_earned, grade_letter, grade_points) "
         "VALUES (1, 1, 'Spring 2026', 0, 'F', 0.0)"
     )
-    missing = validate_prerequisites(CourseRepository(conn), UserRepository(conn), student_id=1, course_id=2)
+    missing = validate_prerequisites(CourseRepository(mem_conn), UserRepository(mem_conn), student_id=1, course_id=2)
     assert len(missing) == 1
     assert "CSAI 201" in missing[0]
 
 
-def test_validate_prerequisites_rejects_below_minimum_grade():
-    conn = make_memory_db()
-    conn.executemany("INSERT INTO courses VALUES (?, ?, ?, ?, 1)", [(1, "CSAI 201", "DS", 3), (2, "CSAI 203", "SE", 3)])
-    conn.execute("INSERT INTO prerequisites (course_id, prerequisite_course_id, min_grade) VALUES (2, 1, 'C')")
-    conn.execute(
+def test_validate_prerequisites_rejects_below_minimum_grade(mem_conn):
+    mem_conn.executemany("INSERT INTO courses VALUES (?, ?, ?, ?, 1)", [(1, "CSAI 201", "DS", 3), (2, "CSAI 203", "SE", 3)])
+    mem_conn.execute("INSERT INTO prerequisites (course_id, prerequisite_course_id, min_grade) VALUES (2, 1, 'C')")
+    mem_conn.execute(
         "INSERT INTO academic_records (student_id, course_id, term, credits_earned, grade_letter, grade_points) "
         "VALUES (1, 1, 'Spring 2026', 3, 'D', 1.0)"
     )
-    missing = validate_prerequisites(CourseRepository(conn), UserRepository(conn), student_id=1, course_id=2)
+    missing = validate_prerequisites(CourseRepository(mem_conn), UserRepository(mem_conn), student_id=1, course_id=2)
     assert missing == ["CSAI 201 - requires minimum grade C"]
 
 
-def test_validate_semester_publication_catches_non_positive_capacity():
-    conn = make_memory_db()
-    conn.execute("INSERT INTO courses VALUES (1, 'CSAI 201', 'DS', 3, 1)")
-    conn.execute("INSERT INTO sections VALUES (1, 1, '01', 'Fall 2026', 0, 0)")
-    conn.execute("INSERT INTO meetings (section_id, day, start_time, end_time) VALUES (1, 'Monday', '09:00', '10:00')")
-    issues = validate_semester_publication(SectionRepository(conn), "Fall 2026")
+def test_validate_semester_publication_catches_non_positive_capacity(mem_conn):
+    mem_conn.execute("INSERT INTO courses VALUES (1, 'CSAI 201', 'DS', 3, 1)")
+    mem_conn.execute("INSERT INTO sections VALUES (1, 1, '01', 'Fall 2026', 0, 0)")
+    mem_conn.execute("INSERT INTO meetings (section_id, day, start_time, end_time) VALUES (1, 'Monday', '09:00', '10:00')")
+    issues = validate_semester_publication(SectionRepository(mem_conn), "Fall 2026")
     assert issues == ["CSAI 201 section 01: capacity must be positive"]
