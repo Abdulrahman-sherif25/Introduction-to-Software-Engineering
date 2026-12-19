@@ -1,7 +1,15 @@
 {% extends "base.html" %}
 {% block content %}
 <h2>Timetable - {{ plan.name }} ({{ plan.semester }})</h2>
-<p>Planned Credits: {{ planned_credits }}</p>
+<p>Planned Credits: {{ planned_credits }} / {{ max_credits }}</p>
+<p class="actions">
+  <a class="button small secondary" href="{{ url_for('academic.export_timetable', plan_id=plan.id, export_format='csv') }}">Export CSV</a>
+  <a class="button small secondary" href="{{ url_for('academic.export_timetable', plan_id=plan.id, export_format='json') }}">Export JSON</a>
+</p>
+
+{% if exceeds_cap %}
+  <p class="flash flash-error">{{ cap_warning }}</p>
+{% endif %}
 
 {% if conflicts %}
   <div class="flash flash-error">

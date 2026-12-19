@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+
+{% block title %}My Wishlist{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <h1>Course Wishlist</h1>
+  <a class="button secondary" href="{{ url_for('catalog.catalog_list') }}">Browse catalog</a>
+</div>
+
+{% if courses %}
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Code</th>
+        <th>Title</th>
+        <th>Credits</th>
+        <th>Saved</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for course in courses %}
+      <tr>
+        <td>{{ course['code'] }}</td>
+        <td>{{ course['title'] }}</td>
+        <td>{{ course['credit_hours'] }}</td>
+        <td>{{ course['bookmarked_at'] }}</td>
+        <td class="actions">
+          <a href="{{ url_for('catalog.course_detail', course_id=course['id']) }}">View</a>
+          <form method="post" action="{{ url_for('catalog.remove_wishlist', course_id=course['id']) }}">
+            <button type="submit" class="small danger">Remove</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p class="empty">No bookmarked courses yet. Add courses from the catalog details page.</p>
+{% endif %}
+{% endblock %}

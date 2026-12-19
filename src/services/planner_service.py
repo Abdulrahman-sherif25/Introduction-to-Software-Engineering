@@ -128,3 +128,9 @@ def validate_semester_publication(section_repo, semester: str) -> list[str]:
             except ValueError:
                 issues.append(f"{section['course_code']} section {section['section_code']}: invalid meeting time")
     return issues
+
+
+def check_credit_hour_cap(total_credits: int, max_credits: int = 18) -> tuple[bool, str]:
+    if total_credits > max_credits:
+        return True, f"Credit load ({total_credits}) exceeds the {max_credits}-credit semester cap."
+    return False, ""

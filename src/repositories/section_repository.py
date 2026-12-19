@@ -128,3 +128,43 @@ class SectionRepository:
                 (semester,),
             )
             conn.commit()
+
+    def get_utilization_summary(self):
+        with self._connection() as conn:
+            rows = conn.execute(
+                """
+                SELECT s.id, c.code AS course_code, c.title AS course_title,
+                       s.section_code, s.semester, s.capacity, s.is_published,
+                       COUNT(ps.id) AS enrolled
+                FROM sections s
+                JOIN courses c ON c.id = s.course_id
+                LEFT JOIN plan_sections ps ON ps.section_id = s.id
+                GROUP BY s.id
+                ORDER BY s.semester, c.code, s.section_code
+                """
+            ).fetchall()
+        summary_rows = []
+        total_capacity = 0
+        total_enrolled = 0
+        published_count = 0
+        for row in rows:
+            cap = int(row["capacity"])
+            enrolled = int(row["enrolled"])
+            pct = round((enrolled / cap) * 100.0, 1) if cap > 0 else 0.0
+            total_capacity += cap
+            total_enrolled += enrolled
+            if row["is_published"]:
+                published_count += 1
+            item = dict(row)
+            item["utilization_pct"] = pct
+            item["seats_left"] = max(0, cap - enrolled)
+            summary_rows.append(item)
+        overall_pct = round((total_enrolled / total_capacity) * 100.0, 1) if total_capacity > 0 else 0.0
+        return {
+            "sections": summary_rows,
+            "total_sections": len(summary_rows),
+            "published_sections": published_count,
+            "total_capacity": total_capacity,
+            "total_enrolled": total_enrolled,
+            "overall_utilization_pct": overall_pct,
+        }

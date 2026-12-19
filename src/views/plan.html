@@ -55,7 +55,11 @@
 <p class="empty">Your plan is empty. Add sections from the course catalog.</p>
 {% endif %}
 
-<p class="total">Total credit hours: {{ total_credits }}</p>
+{% if exceeds_cap %}
+<p class="flash flash-error">{{ cap_warning }}</p>
+{% endif %}
+
+<p class="total">Total credit hours: {{ total_credits }} / {{ max_credits }}</p>
 <p class="actions">
   <a class="button" href="{{ url_for('academic.plan_timetable', plan_id=plan['id']) }}">View timetable</a>
   <a class="button secondary" href="{{ url_for('catalog.catalog_list') }}">Browse courses</a>
