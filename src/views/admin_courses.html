@@ -53,4 +53,31 @@
 {% else %}
 <p class="empty">No courses yet.</p>
 {% endif %}
+
+<h2>Add prerequisite</h2>
+<form class="card" method="post" action="{{ url_for('phase5.add_prerequisite') }}">
+  <label for="course_id">Course</label>
+  <select id="course_id" name="course_id" required>
+    {% for course in courses %}
+    <option value="{{ course['id'] }}">{{ course['code'] }} - {{ course['title'] }}</option>
+    {% endfor %}
+  </select>
+
+  <label for="prerequisite_course_id">Prerequisite course</label>
+  <select id="prerequisite_course_id" name="prerequisite_course_id" required>
+    {% for course in courses %}
+    <option value="{{ course['id'] }}">{{ course['code'] }} - {{ course['title'] }}</option>
+    {% endfor %}
+  </select>
+
+  <label for="min_grade">Minimum grade (optional)</label>
+  <select id="min_grade" name="min_grade">
+    <option value="">Any passing grade</option>
+    {% for grade in grade_options %}
+    <option value="{{ grade }}">{{ grade }}</option>
+    {% endfor %}
+  </select>
+
+  <button type="submit">Add prerequisite</button>
+</form>
 {% endblock %}

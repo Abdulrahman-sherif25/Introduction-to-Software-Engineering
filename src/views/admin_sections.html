@@ -19,6 +19,7 @@
         <th>Meeting time</th>
         <th>Room</th>
         <th>Capacity</th>
+        <th>Status</th>
         <th></th>
       </tr>
     </thead>
@@ -43,6 +44,7 @@
           {% endif %}
         </td>
         <td>{{ section['capacity'] }}</td>
+        <td>{% if section['is_published'] %}Published{% else %}Draft{% endif %}</td>
         <td><a href="{{ url_for('admin.edit_section', section_id=section['id']) }}">Edit</a></td>
       </tr>
       {% endfor %}
@@ -51,5 +53,16 @@
 </div>
 {% else %}
 <p class="empty">No sections yet.</p>
+{% endif %}
+
+{% if semesters %}
+<h2>Publish semester</h2>
+<div class="card actions">
+  {% for semester in semesters %}
+  <form method="post" action="{{ url_for('phase5.publish_semester', semester=semester) }}">
+    <button type="submit" class="small">Publish {{ semester }}</button>
+  </form>
+  {% endfor %}
+</div>
 {% endif %}
 {% endblock %}
