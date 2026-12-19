@@ -1,7 +1,20 @@
-"""Business rules for academic planning, GPA and timetable validation."""
+"""Business rules for academic planning, GPA, and timetable validation."""
 from collections import defaultdict
 
-GRADE_SCALE = {"A+": 4.0, "A": 4.0, "A-": 3.7, "B+": 3.3, "B": 3.0, "B-": 2.7, "C+": 2.3, "C": 2.0, "C-": 1.7, "D+": 1.3, "D": 1.0, "F": 0.0}
+GRADE_SCALE = {
+    "A+": 4.0,
+    "A": 4.0,
+    "A-": 3.7,
+    "B+": 3.3,
+    "B": 3.0,
+    "B-": 2.7,
+    "C+": 2.3,
+    "C": 2.0,
+    "C-": 1.7,
+    "D+": 1.3,
+    "D": 1.0,
+    "F": 0.0,
+}
 DAYS_ORDER = ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]
 
 
@@ -23,12 +36,11 @@ def intervals_overlap(start_a: str, end_a: str, start_b: str, end_b: str) -> boo
     return max(a0, b0) < min(a1, b1)
 
 
-def validate_prerequisites(conn, student_id: int, course_id: int) -> list[str]:
-    prereqs = conn.execute("""SELECT p.prerequisite_course_id, p.min_grade, c.code, c.title
-        FROM prerequisites p JOIN courses c ON c.id=p.prerequisite_course_id WHERE p.course_id=?""", (course_id,)).fetchall()
+def validate_prerequisites(course_repo, user_repo, student_id: int, course_id: int) -> list[str]:
+    prereqs = course_repo.get_prerequisites_for_course(course_id)
     if not prereqs:
         return []
-    records = conn.execute("SELECT course_id, grade_points FROM academic_records WHERE student_id=?", (student_id,)).fetchall()
+    records = user_repo.get_academic_records(student_id)
     best = {}
     for rec in records:
         cid, pts = rec["course_id"], float(rec["grade_points"])
@@ -48,11 +60,11 @@ def validate_prerequisites(conn, student_id: int, course_id: int) -> list[str]:
     return missing
 
 
-def check_section_capacity(conn, section_id: int) -> tuple[bool, int, int]:
-    section = conn.execute("SELECT capacity FROM sections WHERE id=?", (section_id,)).fetchone()
+def check_section_capacity(section_repo, section_id: int) -> tuple[bool, int, int]:
+    section = section_repo.get_by_id(section_id)
     if not section:
         return False, 0, 0
-    enrolled = conn.execute("SELECT COUNT(*) FROM plan_sections WHERE section_id=?", (section_id,)).fetchone()[0]
+    enrolled = section_repo.count_enrolled(section_id)
     capacity = int(section["capacity"])
     return enrolled < capacity, enrolled, capacity
 
@@ -70,7 +82,14 @@ def detect_timetable_conflicts(meetings: list[dict]) -> list[dict]:
                 b_end = parse_time_to_minutes(b["end_time"])
                 start = a["start_time"] if a_start >= b_start else b["start_time"]
                 end = a["end_time"] if a_end <= b_end else b["end_time"]
-                conflicts.append({"day": a["day"], "section_a": a.get("section_code", ""), "course_a": a.get("course_code", ""), "section_b": b.get("section_code", ""), "course_b": b.get("course_code", ""), "overlap": f"{start} - {end}"})
+                conflicts.append({
+                    "day": a["day"],
+                    "section_a": a.get("section_code", ""),
+                    "course_a": a.get("course_code", ""),
+                    "section_b": b.get("section_code", ""),
+                    "course_b": b.get("course_code", ""),
+                    "overlap": f"{start} - {end}",
+                })
     return conflicts
 
 
@@ -94,16 +113,15 @@ def calculate_gpa(records: list[dict]) -> tuple[float | None, int]:
     return (round(weighted_total / credits_total, 2), credits_total) if credits_total else (None, 0)
 
 
-def has_prerequisite_cycle(conn, course_id: int, prereq_id: int) -> bool:
+def has_prerequisite_cycle(course_repo, course_id: int, prereq_id: int) -> bool:
     """Return true if adding course_id -> prereq_id would create a cycle."""
     if course_id == prereq_id:
         return True
-    rows = conn.execute("SELECT course_id, prerequisite_course_id FROM prerequisites").fetchall()
+    rows = course_repo.get_all_prerequisite_edges()
     graph = defaultdict(list)
     for row in rows:
         graph[row["course_id"]].append(row["prerequisite_course_id"])
-    # New edge: course_id depends on prereq_id. A cycle exists if prereq_id
-    # already depends (directly or transitively) on course_id.
+    # A cycle forms if prereq_id already reaches course_id transitively.
     stack, visited = [prereq_id], set()
     while stack:
         node = stack.pop()
@@ -115,12 +133,11 @@ def has_prerequisite_cycle(conn, course_id: int, prereq_id: int) -> bool:
     return False
 
 
-def validate_semester_publication(conn, semester: str) -> list[str]:
-    sections = conn.execute("""SELECT s.id, s.section_code, c.code AS course_code, s.capacity
-        FROM sections s JOIN courses c ON c.id=s.course_id WHERE s.semester=?""", (semester,)).fetchall()
+def validate_semester_publication(section_repo, semester: str) -> list[str]:
+    sections = section_repo.list_by_semester(semester)
     issues = []
     for section in sections:
-        meetings = conn.execute("SELECT day, start_time, end_time FROM meetings WHERE section_id=?", (section["id"],)).fetchall()
+        meetings = section_repo.get_meetings(section["id"])
         if not meetings:
             issues.append(f"{section['course_code']} section {section['section_code']}: no meetings defined")
         if int(section["capacity"]) <= 0:
