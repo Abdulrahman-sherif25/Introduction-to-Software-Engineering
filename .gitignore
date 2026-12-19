@@ -7,5 +7,6 @@ database/*.db-journal
 instance/
 .env
 _moodle_bonus/
+_moodle_submissions/
 .pytest_cache/
 .coverage
