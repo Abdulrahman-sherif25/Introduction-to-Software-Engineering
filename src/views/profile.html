@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+
+{% block title %}My Profile{% endblock %}
+
+{% block content %}
+<div class="card narrow">
+  <h1>My Profile</h1>
+  <p><strong>Email:</strong> {{ user['email'] }}</p>
+  <form method="post" action="{{ url_for('profile.view_profile') }}">
+    <label for="full_name">Full name</label>
+    <input type="text" id="full_name" name="full_name" value="{{ user['full_name'] }}" required>
+
+    <label for="student_number">Student number</label>
+    <input type="text" id="student_number" name="student_number" value="{{ profile['student_number'] or '' }}">
+
+    <label for="program">Program</label>
+    <input type="text" id="program" name="program" value="{{ profile['program'] or '' }}">
+
+    <label for="level">Level</label>
+    <input type="text" id="level" name="level" value="{{ profile['level'] or '' }}">
+
+    <button type="submit">Save changes</button>
+  </form>
+</div>
+{% endblock %}

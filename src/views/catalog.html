@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+
+{% block title %}Course Catalog{% endblock %}
+
+{% block content %}
+<h1>Course Catalog</h1>
+
+<form class="filter-form" method="get" action="{{ url_for('catalog.catalog_list') }}">
+  <div>
+    <label for="q">Search by code or title</label>
+    <input type="text" id="q" name="q" value="{{ search_text }}">
+  </div>
+  <div>
+    <label for="credits">Credit hours</label>
+    <select id="credits" name="credits">
+      <option value="">All credit hours</option>
+      {% for option in credit_options %}
+      <option value="{{ option['credit_hours'] }}" {% if credit_hours == option['credit_hours']|string %}selected{% endif %}>{{ option['credit_hours'] }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="filter-actions">
+    <button type="submit">Search</button>
+    <a class="button secondary" href="{{ url_for('catalog.catalog_list') }}">Clear</a>
+  </div>
+</form>
+
+{% if courses %}
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Code</th>
+        <th>Title</th>
+        <th>Description</th>
+        <th>Credits</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for course in courses %}
+      <tr>
+        <td>{{ course['code'] }}</td>
+        <td>{{ course['title'] }}</td>
+        <td>
+          {% if course['description'] %}
+          {{ course['description'] }}
+          {% else %}
+          Not available
+          {% endif %}
+        </td>
+        <td>{{ course['credit_hours'] }}</td>
+        <td><a href="{{ url_for('catalog.course_detail', course_id=course['id']) }}">View details</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p class="empty">No courses found.</p>
+{% endif %}
+{% endblock %}

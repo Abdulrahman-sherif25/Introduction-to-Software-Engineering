@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+
+{% block title %}Sign in{% endblock %}
+
+{% block content %}
+<div class="card narrow">
+  <h1>Sign in</h1>
+  <form method="post" action="{{ url_for('auth.login') }}">
+    <label for="email">Email</label>
+    <input type="email" id="email" name="email" required>
+
+    <label for="password">Password</label>
+    <input type="password" id="password" name="password" required>
+
+    <button type="submit">Sign in</button>
+  </form>
+  <p>No account yet? <a href="{{ url_for('auth.register') }}">Register</a></p>
+  <p class="hint">Student: student@test.com / Student123</p>
+  <p class="hint">Admin: admin@test.com / Admin123</p>
+</div>
+{% endblock %}
