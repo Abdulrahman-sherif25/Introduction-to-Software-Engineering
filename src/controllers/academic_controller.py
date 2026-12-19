@@ -5,7 +5,7 @@ from flask import Blueprint, flash, redirect, render_template, request, session,
 
 from controllers.admin_controller import deny_access, is_admin
 from controllers.auth_controller import login_required
-from database import get_connection
+from repositories import CourseRepository, PlanRepository, SectionRepository, UserRepository
 from services.planner_service import (
     GRADE_SCALE,
     build_weekly_timetable,
@@ -18,6 +18,10 @@ from services.planner_service import (
 )
 
 academic_bp = Blueprint("academic", __name__)
+user_repo = UserRepository()
+course_repo = CourseRepository()
+section_repo = SectionRepository()
+plan_repo = PlanRepository()
 
 
 def admin_required(fn):
@@ -42,23 +46,7 @@ def academic_record():
     if target_credits <= 0:
         target_credits = 120
 
-    conn = get_connection()
-    try:
-        query = """
-            SELECT ar.term, ar.credits_earned, ar.grade_letter, ar.grade_points, c.code, c.title
-            FROM academic_records ar
-            JOIN courses c ON c.id = ar.course_id
-            WHERE ar.student_id = ?
-        """
-        params = [student_id]
-        if term_filter:
-            query += " AND ar.term = ?"
-            params.append(term_filter)
-        query += " ORDER BY ar.term DESC, c.code ASC"
-        rows = [dict(r) for r in conn.execute(query, params).fetchall()]
-    finally:
-        conn.close()
-
+    rows = user_repo.get_academic_records(student_id, term_filter)
     gpa, eligible_credits = calculate_gpa(rows)
     progress_pct = round(min(100.0, (eligible_credits / target_credits) * 100), 1)
 
@@ -76,35 +64,12 @@ def academic_record():
 @academic_bp.route("/plan/<int:plan_id>/timetable")
 @login_required
 def plan_timetable(plan_id: int):
-    conn = get_connection()
-    try:
-        plan = conn.execute(
-            "SELECT * FROM semester_plans WHERE id = ? AND student_id = ?",
-            (plan_id, session["user_id"]),
-        ).fetchone()
-        if not plan:
-            flash("Plan not found or not owned by your account.", "error")
-            return redirect(url_for("plan.view_plan"))
+    plan = plan_repo.get_for_student_by_id(plan_id, session["user_id"])
+    if not plan:
+        flash("Plan not found or not owned by your account.", "error")
+        return redirect(url_for("plan.view_plan"))
 
-        meetings = [
-            dict(r)
-            for r in conn.execute(
-                """
-                SELECT m.day, m.start_time, m.end_time, s.id AS section_id,
-                       s.section_code, s.room, c.code AS course_code, c.title AS course_title,
-                       c.credit_hours
-                FROM plan_sections ps
-                JOIN sections s ON s.id = ps.section_id
-                JOIN courses c ON c.id = s.course_id
-                JOIN meetings m ON m.section_id = s.id
-                WHERE ps.plan_id = ?
-                """,
-                (plan_id,),
-            ).fetchall()
-        ]
-    finally:
-        conn.close()
-
+    meetings = plan_repo.get_plan_meetings(plan_id)
     conflicts = detect_timetable_conflicts(meetings)
     timetable = build_weekly_timetable(meetings)
     planned_credits = sum({m["section_id"]: m["credit_hours"] for m in meetings}.values())
@@ -126,81 +91,41 @@ def add_section_guarded(plan_id: int):
         flash("Invalid section identifier.", "error")
         return redirect(url_for("plan.view_plan"))
 
-    conn = get_connection()
-    try:
-        plan = conn.execute(
-            "SELECT * FROM semester_plans WHERE id = ? AND student_id = ?",
-            (plan_id, session["user_id"]),
-        ).fetchone()
-        section = conn.execute("SELECT * FROM sections WHERE id = ?", (section_id,)).fetchone()
+    plan = plan_repo.get_for_student_by_id(plan_id, session["user_id"])
+    section = section_repo.get_by_id(section_id)
+    if not plan or not section:
+        flash("Invalid plan or section.", "error")
+        return redirect(url_for("catalog.catalog_list"))
 
-        if not plan or not section:
-            flash("Invalid plan or section.", "error")
-            return redirect(url_for("catalog.catalog_list"))
+    if section["semester"] != plan["semester"]:
+        flash("Cannot add a section from a different semester to this plan.", "error")
+        return redirect(url_for("academic.plan_timetable", plan_id=plan_id))
 
-        if section["semester"] != plan["semester"]:
-            flash("Cannot add a section from a different semester to this plan.", "error")
-            return redirect(url_for("academic.plan_timetable", plan_id=plan_id))
+    if not section["is_published"]:
+        flash("Cannot add an unpublished section.", "error")
+        return redirect(url_for("academic.plan_timetable", plan_id=plan_id))
 
-        if not section["is_published"]:
-            flash("Cannot add an unpublished section.", "error")
-            return redirect(url_for("academic.plan_timetable", plan_id=plan_id))
+    if plan_repo.course_is_in_plan(plan_id, section["course_id"]):
+        flash("Cannot add more than one section of the same course to a plan.", "error")
+        return redirect(url_for("academic.plan_timetable", plan_id=plan_id))
 
-        duplicate_course = conn.execute(
-            """SELECT 1 FROM plan_sections ps
-               JOIN sections existing ON existing.id = ps.section_id
-               WHERE ps.plan_id = ? AND existing.course_id = ?""",
-            (plan_id, section["course_id"]),
-        ).fetchone()
-        if duplicate_course:
-            flash("Cannot add more than one section of the same course to a plan.", "error")
-            return redirect(url_for("academic.plan_timetable", plan_id=plan_id))
+    missing_prereqs = validate_prerequisites(course_repo, user_repo, session["user_id"], section["course_id"])
+    if missing_prereqs:
+        flash("Prerequisites not met: " + " | ".join(missing_prereqs), "error")
+        return redirect(url_for("academic.plan_timetable", plan_id=plan_id))
 
-        missing_prereqs = validate_prerequisites(conn, session["user_id"], section["course_id"])
-        if missing_prereqs:
-            flash("Prerequisites not met: " + " | ".join(missing_prereqs), "error")
-            return redirect(url_for("academic.plan_timetable", plan_id=plan_id))
+    is_available, enrolled, cap = check_section_capacity(section_repo, section_id)
+    if not is_available:
+        flash(f"Section is full ({enrolled}/{cap}).", "error")
+        return redirect(url_for("academic.plan_timetable", plan_id=plan_id))
 
-        is_available, enrolled, cap = check_section_capacity(conn, section_id)
-        if not is_available:
-            flash(f"Section is full ({enrolled}/{cap}).", "error")
-            return redirect(url_for("academic.plan_timetable", plan_id=plan_id))
+    existing_meetings = plan_repo.get_plan_meetings(plan_id)
+    new_meetings = section_repo.get_meetings(section_id)
+    if detect_timetable_conflicts(existing_meetings + new_meetings):
+        flash("Cannot add section due to a schedule conflict.", "error")
+        return redirect(url_for("academic.plan_timetable", plan_id=plan_id))
 
-        existing_meetings = [
-            dict(row)
-            for row in conn.execute(
-                """SELECT m.day, m.start_time, m.end_time, s.id AS section_id,
-                          s.section_code, c.code AS course_code
-                   FROM plan_sections ps
-                   JOIN sections s ON s.id = ps.section_id
-                   JOIN courses c ON c.id = s.course_id
-                   JOIN meetings m ON m.section_id = s.id
-                   WHERE ps.plan_id = ?""",
-                (plan_id,),
-            ).fetchall()
-        ]
-        new_meetings = [
-            dict(row)
-            for row in conn.execute(
-                "SELECT day, start_time, end_time, ? AS section_id, section_code, "
-                "(SELECT code FROM courses WHERE id = sections.course_id) AS course_code "
-                "FROM meetings JOIN sections ON sections.id = meetings.section_id "
-                "WHERE sections.id = ?",
-                (section_id, section_id),
-            ).fetchall()
-        ]
-        if detect_timetable_conflicts(existing_meetings + new_meetings):
-            flash("Cannot add section due to a schedule conflict.", "error")
-            return redirect(url_for("academic.plan_timetable", plan_id=plan_id))
-
-        conn.execute(
-            "INSERT INTO plan_sections (plan_id, section_id) VALUES (?, ?)",
-            (plan_id, section_id),
-        )
-        conn.commit()
-    finally:
-        conn.close()
-
+    plan_repo.add_section(plan_id, section_id)
     flash("Section added to your plan.", "success")
     return redirect(url_for("academic.plan_timetable", plan_id=plan_id))
 
@@ -216,22 +141,14 @@ def add_prerequisite():
         flash("Invalid prerequisite details.", "error")
         return redirect(url_for("admin.admin_courses"))
 
-    conn = get_connection()
+    if has_prerequisite_cycle(course_repo, course_id, prerequisite_id):
+        flash("Adding this prerequisite would create a circular dependency.", "error")
+        return redirect(url_for("admin.admin_courses"))
     try:
-        if has_prerequisite_cycle(conn, course_id, prerequisite_id):
-            flash("Adding this prerequisite would create a circular dependency.", "error")
-            return redirect(url_for("admin.admin_courses"))
-        conn.execute(
-            "INSERT INTO prerequisites (course_id, prerequisite_course_id, min_grade) VALUES (?, ?, ?)",
-            (course_id, prerequisite_id, min_grade),
-        )
-        conn.commit()
+        course_repo.add_prerequisite(course_id, prerequisite_id, min_grade)
         flash("Prerequisite added.", "success")
     except sqlite3.IntegrityError:
-        conn.rollback()
         flash("Could not add prerequisite; check that courses exist and the rule is not duplicated.", "error")
-    finally:
-        conn.close()
     return redirect(url_for("admin.admin_courses"))
 
 
@@ -239,15 +156,10 @@ def add_prerequisite():
 @login_required
 @admin_required
 def publish_semester(semester: str):
-    conn = get_connection()
-    try:
-        issues = validate_semester_publication(conn, semester)
-        if issues:
-            flash("Cannot publish semester: " + " | ".join(issues), "error")
-            return redirect(url_for("admin.admin_sections"))
-        conn.execute("UPDATE sections SET is_published = 1 WHERE semester = ?", (semester,))
-        conn.commit()
-    finally:
-        conn.close()
+    issues = validate_semester_publication(section_repo, semester)
+    if issues:
+        flash("Cannot publish semester: " + " | ".join(issues), "error")
+        return redirect(url_for("admin.admin_sections"))
+    section_repo.publish_semester(semester)
     flash("Semester sections published.", "success")
     return redirect(url_for("admin.admin_sections"))

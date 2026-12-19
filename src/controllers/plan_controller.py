@@ -1,16 +1,11 @@
 from flask import Blueprint, flash, redirect, render_template, session, url_for
 
 from controllers.auth_controller import login_required
-from models.plan_model import (
-    add_section_to_plan,
-    get_or_create_plan,
-    get_plan_sections,
-    get_total_credits,
-    remove_section_from_plan,
-)
-from models.section_model import get_section_by_id
+from repositories import PlanRepository, SectionRepository
 
 plan_bp = Blueprint("plan", __name__)
+plan_repo = PlanRepository()
+section_repo = SectionRepository()
 
 
 def student_only():
@@ -25,9 +20,9 @@ def student_only():
 def view_plan():
     if not student_only():
         return redirect(url_for("catalog.catalog_list"))
-    plan = get_or_create_plan(session["user_id"])
-    sections = get_plan_sections(plan["id"])
-    total_credits = get_total_credits(plan["id"])
+    plan = plan_repo.get_or_create(session["user_id"])
+    sections = plan_repo.get_plan_sections(plan["id"])
+    total_credits = plan_repo.get_total_credits(plan["id"])
     return render_template(
         "plan.html",
         plan=plan,
@@ -41,12 +36,12 @@ def view_plan():
 def add_section(section_id):
     if not student_only():
         return redirect(url_for("catalog.catalog_list"))
-    section = get_section_by_id(section_id)
+    section = section_repo.get_by_id(section_id)
     if section is None:
         flash("Section not found.", "error")
         return redirect(url_for("plan.view_plan"))
-    plan = get_or_create_plan(session["user_id"])
-    added = add_section_to_plan(plan["id"], section_id)
+    plan = plan_repo.get_or_create(session["user_id"])
+    added = plan_repo.add_section(plan["id"], section_id)
     if added:
         flash("Section added to your plan.", "success")
     else:
@@ -59,7 +54,7 @@ def add_section(section_id):
 def remove_section(section_id):
     if not student_only():
         return redirect(url_for("catalog.catalog_list"))
-    plan = get_or_create_plan(session["user_id"])
-    remove_section_from_plan(plan["id"], section_id)
+    plan = plan_repo.get_or_create(session["user_id"])
+    plan_repo.remove_section(plan["id"], section_id)
     flash("Section removed from your plan.", "success")
     return redirect(url_for("plan.view_plan"))

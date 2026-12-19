@@ -2,9 +2,10 @@ from functools import wraps
 
 from flask import Blueprint, flash, redirect, render_template, request, session, url_for
 
-from models.user_model import create_user, find_user_by_email, verify_password
+from repositories import UserRepository
 
 auth_bp = Blueprint("auth", __name__)
+user_repo = UserRepository()
 
 
 def is_valid_email(email):
@@ -50,11 +51,11 @@ def register():
             flash("Password must be at least 8 characters.", "error")
             return render_template("register.html")
 
-        if find_user_by_email(email) is not None:
+        if user_repo.find_by_email(email) is not None:
             flash("This email is already used.", "error")
             return render_template("register.html")
 
-        create_user(full_name, email, password, "student")
+        user_repo.create_user(full_name, email, password, "student")
         flash("Account created. Please log in.", "success")
         return redirect(url_for("auth.login"))
 
@@ -67,8 +68,8 @@ def login():
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
 
-        user = find_user_by_email(email)
-        if user is None or not verify_password(user, password):
+        user = user_repo.find_by_email(email)
+        if user is None or not user_repo.verify_password(user, password):
             flash("Invalid email or password.", "error")
             return render_template("login.html")
 
