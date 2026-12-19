@@ -106,3 +106,50 @@ class CourseRepository:
                 (course_id, prerequisite_course_id, min_grade),
             )
             conn.commit()
+
+    def list_departments(self):
+        with self._connection() as conn:
+            rows = conn.execute(
+                "SELECT code FROM courses WHERE is_active = 1 ORDER BY code"
+            ).fetchall()
+        departments = sorted({row["code"].split()[0].upper() for row in rows if row["code"]})
+        return departments
+
+    def add_to_wishlist(self, student_id, course_id):
+        with self._connection() as conn:
+            cursor = conn.execute(
+                "INSERT OR IGNORE INTO wishlists (student_id, course_id) VALUES (?, ?)",
+                (student_id, course_id),
+            )
+            conn.commit()
+            return cursor.rowcount > 0
+
+    def remove_from_wishlist(self, student_id, course_id):
+        with self._connection() as conn:
+            cursor = conn.execute(
+                "DELETE FROM wishlists WHERE student_id = ? AND course_id = ?",
+                (student_id, course_id),
+            )
+            conn.commit()
+            return cursor.rowcount > 0
+
+    def list_wishlist_for_student(self, student_id):
+        with self._connection() as conn:
+            return conn.execute(
+                """
+                SELECT c.*, w.created_at AS bookmarked_at
+                FROM wishlists w
+                JOIN courses c ON c.id = w.course_id
+                WHERE w.student_id = ?
+                ORDER BY c.code
+                """,
+                (student_id,),
+            ).fetchall()
+
+    def is_wishlisted(self, student_id, course_id):
+        with self._connection() as conn:
+            row = conn.execute(
+                "SELECT 1 FROM wishlists WHERE student_id = ? AND course_id = ?",
+                (student_id, course_id),
+            ).fetchone()
+            return row is not None
