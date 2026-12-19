@@ -73,3 +73,68 @@ def test_admin_prerequisite_route_denies_student():
     )
     assert response.status_code == 302
     assert "/catalog" in response.headers["Location"]
+
+
+def test_admin_courses_renders_prerequisite_form():
+    client = make_client()
+    with client.session_transaction() as sess:
+        sess["user_id"] = 1
+        sess["role"] = "admin"
+        sess["full_name"] = "System Admin"
+    response = client.get("/admin/courses")
+    assert response.status_code == 200
+    html = response.get_data(as_text=True)
+    assert 'action="/admin/prerequisites"' in html
+    assert 'name="prerequisite_course_id"' in html
+    assert 'name="min_grade"' in html
+
+
+def test_admin_sections_renders_publish_semester_form():
+    client = make_client()
+    with client.session_transaction() as sess:
+        sess["user_id"] = 1
+        sess["role"] = "admin"
+        sess["full_name"] = "System Admin"
+    response = client.get("/admin/sections")
+    assert response.status_code == 200
+    html = response.get_data(as_text=True)
+    assert "/admin/semesters/Fall%202026/publish" in html or "/admin/semesters/Fall 2026/publish" in html
+    assert "Publish Fall 2026" in html
+
+
+def test_admin_prerequisite_and_publish_flow(tmp_path, monkeypatch):
+    import database as db_module
+
+    test_db = tmp_path / "admin_flow.db"
+    monkeypatch.setattr(db_module, "DATABASE_PATH", str(test_db))
+    db_module.init_db()
+
+    client = make_client()
+    with client.session_transaction() as sess:
+        sess["user_id"] = 1
+        sess["role"] = "admin"
+        sess["full_name"] = "System Admin"
+
+    # Reject self-dependency cycle.
+    cycle_resp = client.post(
+        "/admin/prerequisites",
+        data={"course_id": "1", "prerequisite_course_id": "1", "min_grade": "C"},
+        follow_redirects=True,
+    )
+    assert cycle_resp.status_code == 200
+    assert "circular dependency" in cycle_resp.get_data(as_text=True)
+
+    # Add a valid prerequisite between MATH 205 (5) and CSAI 220 (4).
+    ok_resp = client.post(
+        "/admin/prerequisites",
+        data={"course_id": "4", "prerequisite_course_id": "5", "min_grade": "C"},
+        follow_redirects=True,
+    )
+    assert ok_resp.status_code == 200
+    assert "Prerequisite added." in ok_resp.get_data(as_text=True)
+
+    # Publish Fall 2026 semester.
+    pub_resp = client.post("/admin/semesters/Fall%202026/publish", follow_redirects=True)
+    assert pub_resp.status_code == 200
+    assert "Semester sections published." in pub_resp.get_data(as_text=True)
+    assert "Published" in pub_resp.get_data(as_text=True)
