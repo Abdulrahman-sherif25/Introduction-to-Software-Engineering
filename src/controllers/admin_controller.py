@@ -16,7 +16,7 @@ from models.section_model import (
     get_section_details,
     update_section,
 )
-from services.planner_service import parse_time_to_minutes
+from services.planner_service import GRADE_SCALE, parse_time_to_minutes
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
 
@@ -158,7 +158,7 @@ def admin_courses():
     if not is_admin():
         return deny_access()
     courses = get_all_courses_for_admin()
-    return render_template("admin_courses.html", courses=courses)
+    return render_template("admin_courses.html", courses=courses, grade_options=list(GRADE_SCALE.keys()))
 
 
 @admin_bp.route("/courses/new", methods=["GET", "POST"])
@@ -246,7 +246,8 @@ def admin_sections():
     if not is_admin():
         return deny_access()
     sections = get_all_sections()
-    return render_template("admin_sections.html", sections=sections)
+    semesters = sorted({section["semester"] for section in sections})
+    return render_template("admin_sections.html", sections=sections, semesters=semesters)
 
 
 @admin_bp.route("/sections/new", methods=["GET", "POST"])
