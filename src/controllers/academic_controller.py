@@ -17,7 +17,7 @@ from services.planner_service import (
     validate_semester_publication,
 )
 
-phase5_bp = Blueprint("phase5", __name__)
+academic_bp = Blueprint("academic", __name__)
 
 
 def admin_required(fn):
@@ -30,7 +30,7 @@ def admin_required(fn):
     return wrapper
 
 
-@phase5_bp.route("/academic-record")
+@academic_bp.route("/academic-record")
 @login_required
 def academic_record():
     student_id = session["user_id"]
@@ -73,7 +73,7 @@ def academic_record():
     )
 
 
-@phase5_bp.route("/plan/<int:plan_id>/timetable")
+@academic_bp.route("/plan/<int:plan_id>/timetable")
 @login_required
 def plan_timetable(plan_id: int):
     conn = get_connection()
@@ -118,7 +118,7 @@ def plan_timetable(plan_id: int):
     )
 
 
-@phase5_bp.route("/plan/<int:plan_id>/add-section", methods=["POST"])
+@academic_bp.route("/plan/<int:plan_id>/add-section", methods=["POST"])
 @login_required
 def add_section_guarded(plan_id: int):
     section_id = request.form.get("section_id", type=int)
@@ -140,11 +140,11 @@ def add_section_guarded(plan_id: int):
 
         if section["semester"] != plan["semester"]:
             flash("Cannot add a section from a different semester to this plan.", "error")
-            return redirect(url_for("phase5.plan_timetable", plan_id=plan_id))
+            return redirect(url_for("academic.plan_timetable", plan_id=plan_id))
 
         if not section["is_published"]:
             flash("Cannot add an unpublished section.", "error")
-            return redirect(url_for("phase5.plan_timetable", plan_id=plan_id))
+            return redirect(url_for("academic.plan_timetable", plan_id=plan_id))
 
         duplicate_course = conn.execute(
             """SELECT 1 FROM plan_sections ps
@@ -154,17 +154,17 @@ def add_section_guarded(plan_id: int):
         ).fetchone()
         if duplicate_course:
             flash("Cannot add more than one section of the same course to a plan.", "error")
-            return redirect(url_for("phase5.plan_timetable", plan_id=plan_id))
+            return redirect(url_for("academic.plan_timetable", plan_id=plan_id))
 
         missing_prereqs = validate_prerequisites(conn, session["user_id"], section["course_id"])
         if missing_prereqs:
             flash("Prerequisites not met: " + " | ".join(missing_prereqs), "error")
-            return redirect(url_for("phase5.plan_timetable", plan_id=plan_id))
+            return redirect(url_for("academic.plan_timetable", plan_id=plan_id))
 
         is_available, enrolled, cap = check_section_capacity(conn, section_id)
         if not is_available:
             flash(f"Section is full ({enrolled}/{cap}).", "error")
-            return redirect(url_for("phase5.plan_timetable", plan_id=plan_id))
+            return redirect(url_for("academic.plan_timetable", plan_id=plan_id))
 
         existing_meetings = [
             dict(row)
@@ -191,7 +191,7 @@ def add_section_guarded(plan_id: int):
         ]
         if detect_timetable_conflicts(existing_meetings + new_meetings):
             flash("Cannot add section due to a schedule conflict.", "error")
-            return redirect(url_for("phase5.plan_timetable", plan_id=plan_id))
+            return redirect(url_for("academic.plan_timetable", plan_id=plan_id))
 
         conn.execute(
             "INSERT INTO plan_sections (plan_id, section_id) VALUES (?, ?)",
@@ -202,10 +202,10 @@ def add_section_guarded(plan_id: int):
         conn.close()
 
     flash("Section added to your plan.", "success")
-    return redirect(url_for("phase5.plan_timetable", plan_id=plan_id))
+    return redirect(url_for("academic.plan_timetable", plan_id=plan_id))
 
 
-@phase5_bp.route("/admin/prerequisites", methods=["POST"])
+@academic_bp.route("/admin/prerequisites", methods=["POST"])
 @login_required
 @admin_required
 def add_prerequisite():
@@ -235,7 +235,7 @@ def add_prerequisite():
     return redirect(url_for("admin.admin_courses"))
 
 
-@phase5_bp.route("/admin/semesters/<path:semester>/publish", methods=["POST"])
+@academic_bp.route("/admin/semesters/<path:semester>/publish", methods=["POST"])
 @login_required
 @admin_required
 def publish_semester(semester: str):

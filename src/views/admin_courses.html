@@ -55,7 +55,7 @@
 {% endif %}
 
 <h2>Add prerequisite</h2>
-<form class="card" method="post" action="{{ url_for('phase5.add_prerequisite') }}">
+<form class="card" method="post" action="{{ url_for('academic.add_prerequisite') }}">
   <label for="course_id">Course</label>
   <select id="course_id" name="course_id" required>
     {% for course in courses %}

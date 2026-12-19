@@ -57,7 +57,7 @@
 
 <p class="total">Total credit hours: {{ total_credits }}</p>
 <p class="actions">
-  <a class="button" href="{{ url_for('phase5.plan_timetable', plan_id=plan['id']) }}">View timetable</a>
+  <a class="button" href="{{ url_for('academic.plan_timetable', plan_id=plan['id']) }}">View timetable</a>
   <a class="button secondary" href="{{ url_for('catalog.catalog_list') }}">Browse courses</a>
 </p>
 {% endblock %}
