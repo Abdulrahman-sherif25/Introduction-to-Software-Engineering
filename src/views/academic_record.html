@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Academic Record</h2>
+
+<form method="get">
+  <label for="term">Term</label>
+  <input id="term" name="term" type="text" value="{{ term_filter }}">
+  <label for="target_credits">Target Credits</label>
+  <input id="target_credits" name="target_credits" type="number" value="{{ target_credits }}">
+  <button type="submit">Filter</button>
+</form>
+
+<p>GPA: {{ gpa if gpa is not none else "N/A" }}</p>
+<p>Eligible Credits: {{ eligible_credits }} / {{ target_credits }} ({{ progress_pct }}%)</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Term</th>
+      <th>Course</th>
+      <th>Credits</th>
+      <th>Grade</th>
+      <th>Points</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for r in records %}
+      <tr>
+        <td>{{ r.term }}</td>
+        <td>{{ r.code }} - {{ r.title }}</td>
+        <td>{{ r.credits_earned }}</td>
+        <td>{{ r.grade_letter }}</td>
+        <td>{{ r.grade_points }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="5">No records found.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

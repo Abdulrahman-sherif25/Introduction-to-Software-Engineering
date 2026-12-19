@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+
+{% block title %}Manage Sections{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <h1>Manage Sections</h1>
+  <a class="button" href="{{ url_for('admin.new_section') }}">Add section</a>
+</div>
+
+{% if sections %}
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Course</th>
+        <th>Section</th>
+        <th>Semester</th>
+        <th>Meeting time</th>
+        <th>Room</th>
+        <th>Capacity</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for section in sections %}
+      <tr>
+        <td>{{ section['course_code'] }} - {{ section['course_title'] }}</td>
+        <td>{{ section['section_code'] }}</td>
+        <td>{{ section['semester'] }}</td>
+        <td>
+          {% if section['meeting_text'] %}
+          {{ section['meeting_text'] }}
+          {% else %}
+          Not available
+          {% endif %}
+        </td>
+        <td>
+          {% if section['room'] %}
+          {{ section['room'] }}
+          {% else %}
+          Not available
+          {% endif %}
+        </td>
+        <td>{{ section['capacity'] }}</td>
+        <td><a href="{{ url_for('admin.edit_section', section_id=section['id']) }}">Edit</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p class="empty">No sections yet.</p>
+{% endif %}
+{% endblock %}

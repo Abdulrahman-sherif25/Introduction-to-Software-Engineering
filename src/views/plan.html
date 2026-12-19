@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+
+{% block title %}My Plan{% endblock %}
+
+{% block content %}
+<h1>{{ plan['name'] }}</h1>
+<p><strong>Semester:</strong> {{ plan['semester'] }}</p>
+
+{% if sections %}
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Code</th>
+        <th>Title</th>
+        <th>Section</th>
+        <th>Meeting time</th>
+        <th>Room</th>
+        <th>Credits</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for section in sections %}
+      <tr>
+        <td>{{ section['code'] }}</td>
+        <td>{{ section['title'] }}</td>
+        <td>{{ section['section_code'] }}</td>
+        <td>
+          {% if section['meeting_text'] %}
+          {{ section['meeting_text'] }}
+          {% else %}
+          Not available
+          {% endif %}
+        </td>
+        <td>
+          {% if section['room'] %}
+          {{ section['room'] }}
+          {% else %}
+          Not available
+          {% endif %}
+        </td>
+        <td>{{ section['credit_hours'] }}</td>
+        <td>
+          <form method="post" action="{{ url_for('plan.remove_section', section_id=section['section_id']) }}">
+            <button type="submit" class="small danger">Remove</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p class="empty">Your plan is empty. Add sections from the course catalog.</p>
+{% endif %}
+
+<p class="total">Total credit hours: {{ total_credits }}</p>
+<p class="actions">
+  <a class="button" href="{{ url_for('phase5.plan_timetable', plan_id=plan['id']) }}">View timetable</a>
+  <a class="button secondary" href="{{ url_for('catalog.catalog_list') }}">Browse courses</a>
+</p>
+{% endblock %}
